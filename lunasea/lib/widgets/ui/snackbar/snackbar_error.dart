@@ -7,22 +7,28 @@ Future<void> showLunaErrorSnackBar({
   bool showButton = false,
   String buttonText = 'view',
   Function? buttonOnPressed,
-}) async =>
-    showLunaSnackBar(
-      title: title,
-      message: message ?? LunaLogger.checkLogsMessage,
-      type: LunaSnackbarType.ERROR,
-      showButton: error != null || showButton,
-      buttonText: buttonText,
-      buttonOnPressed: () async {
-        if (error != null) {
-          LunaDialogs().textPreview(
-            LunaState.context,
-            'Error',
-            error.toString(),
-          );
-        } else if (buttonOnPressed != null) {
-          buttonOnPressed();
-        }
-      },
-    );
+}) async {
+  final response = error is DioException ? error.response : null;
+  final serverMessage = switch (response?.data) {
+    {'message': final String text} when text.trim().isNotEmpty => text.trim(),
+    _ => null,
+  };
+  final status = response?.statusCode;
+  return showLunaSnackBar(
+    title: title,
+    message: message ?? serverMessage ?? LunaLogger.checkLogsMessage,
+    type: LunaSnackbarType.ERROR,
+    showButton: error != null || showButton,
+    buttonText: buttonText,
+    buttonOnPressed: () async {
+      if (error != null) {
+        final detail = serverMessage != null && status != null
+            ? 'HTTP $status\n$serverMessage'
+            : serverMessage ?? error.toString();
+        LunaDialogs().textPreview(LunaState.context, 'Error', detail);
+      } else if (buttonOnPressed != null) {
+        buttonOnPressed();
+      }
+    },
+  );
+}
