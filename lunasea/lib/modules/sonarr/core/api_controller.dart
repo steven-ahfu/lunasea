@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lunasea/api/release_grab.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/extensions/string/string.dart';
 import 'package:lunasea/modules/sonarr.dart';
@@ -10,18 +11,19 @@ class SonarrAPIController {
     bool showSnackbar = true,
   }) async {
     if (context.read<SonarrState>().enabled) {
-      return context
-          .read<SonarrState>()
-          .api!
-          .release
-          .add(
-            indexerId: release.indexerId!,
-            guid: release.guid!,
-          )
-          .then((_) {
+      final api = context.read<SonarrState>().api!;
+      return grabReleaseOnce(
+        release,
+        () => api.release.add(
+          indexerId: release.indexerId!,
+          guid: release.guid!,
+        ),
+      ).then((result) {
         if (showSnackbar) {
           showLunaSuccessSnackBar(
-            title: 'sonarr.DownloadingRelease'.tr(),
+            title: result == ReleaseGrab.alreadySent
+                ? 'lunasea.ReleaseAlreadySent'.tr()
+                : 'sonarr.DownloadingRelease'.tr(),
             message: release.title.uiSafe(),
           );
         }

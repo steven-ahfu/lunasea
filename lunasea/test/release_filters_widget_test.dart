@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:easy_localization/src/localization.dart';
 import 'package:easy_localization/src/translations.dart';
@@ -8,11 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:lunasea/api/radarr/models.dart';
 import 'package:lunasea/api/sonarr/models.dart';
+import 'package:lunasea/database/models/profile.dart';
+import 'package:lunasea/database/tables/lunasea.dart';
 import 'package:lunasea/modules/lidarr.dart';
+import 'package:lunasea/modules/sonarr.dart'
+    show SonarrState, SonarrReleasesState, SonarrReleasesFilter;
 import 'package:lunasea/modules/radarr/routes/releases/widgets/release_tile.dart';
 import 'package:lunasea/modules/sonarr/routes/releases/widgets/release_tile.dart';
 import 'package:lunasea/router/router.dart';
 import 'package:lunasea/types/release_filters.dart';
+import 'package:lunasea/types/release_presets.dart';
 import 'package:lunasea/vendor.dart' show ChangeNotifierProvider;
 import 'package:lunasea/widgets/ui/release_filters_button.dart';
 
@@ -41,6 +47,7 @@ class _HarnessState extends State<_Harness> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: LunaReleaseFiltersButton<_Approval>(
+      service: ReleaseService.sonarr,
       controller: controller,
       tooltip: 'Filter releases',
       approvalOptions: const {
@@ -74,7 +81,8 @@ void main() {
     );
     directory = await Directory.systemTemp.createTemp('lunasea-filter-tests-');
     Hive.init(directory.path);
-    await Hive.openBox<dynamic>('lunasea');
+    await Hive.openBox<dynamic>('lunasea', bytes: Uint8List(0));
+    await Hive.openBox<LunaProfile>('profiles', bytes: Uint8List(0));
   });
 
   tearDownAll(() async {
@@ -156,6 +164,8 @@ void main() {
                 builder: (_, setState) => LidarrReleasesSearchBar(
                   scrollController: controller,
                   releases: albums,
+                  hideRejected: false,
+                  onVisibilityChanged: (_) {},
                   filters: filters,
                   onFiltersChanged: (value) => setState(() => filters = value),
                 ),
@@ -269,6 +279,112 @@ void main() {
     await tester.tap(find.textContaining('Tracker / indexer:'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('save, star, rename, apply, update and delete a preset', (
+    tester,
+  ) async {
+    final key = await pumpMenu(tester);
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> presets() async {
+      await openMenu(tester);
+      await tap(find.text('Filter presets'));
+    }
+
+    ReleasePreset? initial() => ReleasePresets(ReleaseService.sonarr).initial;
+    await openTracker(tester);
+    await tap(find.text('Tracker 1'));
+    await tap(find.text('Apply'));
+    await openMenu(tester);
+    await tap(find.text('Approved'));
+    await presets();
+    await tap(find.text('Save current filters'));
+    await tester.enterText(find.byType(TextFormField), '  TV  ');
+    await tester.pump();
+    await tap(find.text('Save'));
+    expect(initial(), isNull);
+    await tap(find.byTooltip('Set as default'));
+    expect(initial()!.approval, 'approved');
+    expect(ReleasePresets(ReleaseService.radarr).initial, isNull);
+    expect(ReleasePresets(ReleaseService.sonarr).available('tv'), isFalse);
+    await tap(find.byTooltip('Show menu'));
+    await tap(find.text('Rename'));
+    await tester.enterText(find.byType(TextFormField), 'Favorites');
+    await tester.pump();
+    await tap(find.text('Save'));
+    expect(ReleasePresets(ReleaseService.sonarr).defaultName, 'Favorites');
+    await tap(find.text('Close'));
+    await openMenu(tester);
+    await tap(find.text('Clear all filters'));
+    expect(key.currentState!.filters.activeCount, 0);
+    await presets();
+    await tap(find.text('Favorites'));
+    expect(key.currentState!.approval, _Approval.approved);
+    final selected = key.currentState!.filters
+        .selectedFor(LunaReleaseFilter.indexer)
+        .single;
+    expect(selected.key, 'id:1');
+    expect(selected.label, 'Tracker 1');
+    await openMenu(tester);
+    await tap(find.text('Rejected'));
+    await presets();
+    await tap(find.byTooltip('Show menu'));
+    await tap(find.text('Update with current filters'));
+    await tap(find.text('Update'));
+    expect(initial()!.approval, 'rejected');
+    await tap(find.byTooltip('Remove default'));
+    expect(initial(), isNull);
+    await tap(find.byTooltip('Set as default'));
+    await tap(find.byTooltip('Show menu'));
+    await tap(find.text('Delete'));
+    await tap(find.text('Delete'));
+    expect(ReleasePresets(ReleaseService.sonarr).items, isEmpty);
+    expect(ReleasePresets(ReleaseService.sonarr).defaultName, isNull);
+    await tap(find.text('Close'));
+  });
+
+  testWidgets('new searches use the profile default once', (tester) async {
+    const service = ReleaseService.sonarr;
+    final presets = ReleasePresets(service);
+    final filters = LunaReleaseFilters().withSelection(
+      LunaReleaseFilter.resolution,
+      {LunaReleaseFilterOption.resolution(1080)},
+    );
+    presets.save(
+      'HD',
+      ReleasePreset(filters, SonarrReleasesFilter.APPROVED.name),
+    );
+    presets.toggleDefault('HD');
+    addTearDown(() {
+      LunaSeaDatabase.ENABLED_PROFILE.update('default');
+      presets.delete('HD');
+    });
+    LunaSeaDatabase.ENABLED_PROFILE.update('other');
+    expect(ReleasePresets(service).initial, isNull);
+    LunaSeaDatabase.ENABLED_PROFILE.update('default');
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => SonarrState(),
+        child: const SizedBox.shrink(),
+      ),
+    );
+    final context = tester.element(find.byType(SizedBox));
+    final state = SonarrReleasesState(context: context, episodeId: 1);
+    addTearDown(state.dispose);
+    expect(state.filterType, SonarrReleasesFilter.APPROVED);
+    expect(
+      state.filters.selectedFor(LunaReleaseFilter.resolution).single.label,
+      '1080p',
+    );
+    state.filters = LunaReleaseFilters();
+    state.refreshReleases(context);
+    expect(state.filters.activeCount, 0);
+    expect(ReleasePresets(service).initial!.filters.activeCount, 1);
+  });
 
   testWidgets('release dropdown exposes the supported filter groups', (
     tester,

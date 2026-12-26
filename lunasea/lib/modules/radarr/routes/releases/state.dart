@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/modules/radarr.dart';
 import 'package:lunasea/types/release_filters.dart';
+import 'package:lunasea/types/release_presets.dart';
 
 class RadarrReleasesState extends ChangeNotifier {
   LunaReleaseFilters _filters = LunaReleaseFilters();
@@ -15,6 +16,11 @@ class RadarrReleasesState extends ChangeNotifier {
   final int _movieId;
 
   RadarrReleasesState(BuildContext context, this._movieId) {
+    final preset = ReleasePresets(ReleaseService.radarr).initial;
+    if (preset != null) {
+      _filters = preset.filters;
+      _filterType = preset.approvalFor(RadarrReleasesFilter.values, filterType);
+    }
     if (context.read<RadarrState>().enabled)
       _releases = context.read<RadarrState>().api!.release.get(
         movieId: _movieId,

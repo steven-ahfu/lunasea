@@ -406,6 +406,12 @@ void main() {
       expect(find.text('sonarr.DownloadingRelease'.tr()), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await settle();
+      await tester.tap(find.widgetWithText(LunaButton, 'Download'));
+      await settle();
+      expect(requests.where((p) => p == 'release'), hasLength(2));
+      expect(find.text('lunasea.ReleaseAlreadySent'.tr()), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await settle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

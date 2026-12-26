@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lunasea/api/release_grab.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/extensions/string/string.dart';
 import 'package:lunasea/modules/radarr.dart';
@@ -401,15 +402,19 @@ class RadarrAPIHelper {
     bool showSnackbar = true,
   }) async {
     if (context.read<RadarrState>().enabled) {
-      return await context
-          .read<RadarrState>()
-          .api!
-          .release
-          .push(indexerId: release.indexerId!, guid: release.guid!)
-          .then((value) {
+      final api = context.read<RadarrState>().api!;
+      return grabReleaseOnce(
+        release,
+        () => api.release.push(
+          indexerId: release.indexerId!,
+          guid: release.guid!,
+        ),
+      ).then((result) {
         if (showSnackbar)
           showLunaSuccessSnackBar(
-            title: 'Downloading Release...',
+            title: result == ReleaseGrab.alreadySent
+                ? 'lunasea.ReleaseAlreadySent'.tr()
+                : 'Downloading Release...',
             message: release.title.uiSafe(),
           );
         return true;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lunasea/api/release_grab.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/extensions/double/time.dart';
 import 'package:lunasea/extensions/int/bytes.dart';
@@ -147,11 +148,15 @@ class _State extends State<LidarrReleasesTile> {
   Future<void> _startDownload() async {
     setState(() => _downloadState = LunaLoadingState.ACTIVE);
     LidarrAPI _api = LidarrAPI.from(LunaProfile.current);
-    await _api
-        .downloadRelease(widget.release.guid, widget.release.indexerId)
-        .then((_) {
+    final release = widget.release;
+    await grabReleaseOnce(
+      release,
+      () => _api.downloadRelease(release.guid, release.indexerId),
+    ).then((result) {
       showLunaSuccessSnackBar(
-        title: 'Downloading...',
+        title: result == ReleaseGrab.alreadySent
+            ? 'lunasea.ReleaseAlreadySent'.tr()
+            : 'Downloading...',
         message: widget.release.title,
         showButton: true,
         buttonText: 'Back',
@@ -163,7 +168,7 @@ class _State extends State<LidarrReleasesTile> {
         error: error,
       );
     });
-    setState(() => _downloadState = LunaLoadingState.INACTIVE);
+    if (mounted) setState(() => _downloadState = LunaLoadingState.INACTIVE);
   }
 
   Future<void> _showWarnings() async => await LunaDialogs().showRejections(

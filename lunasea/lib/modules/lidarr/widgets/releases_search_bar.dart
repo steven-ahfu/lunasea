@@ -9,6 +9,8 @@ class LidarrReleasesSearchBar extends StatefulWidget
   final ScrollController scrollController;
   final List<LidarrReleaseData>? releases;
   final LunaReleaseFilters filters;
+  final bool hideRejected;
+  final ValueChanged<bool> onVisibilityChanged;
   final ValueChanged<LunaReleaseFilters> onFiltersChanged;
 
   const LidarrReleasesSearchBar({
@@ -16,6 +18,8 @@ class LidarrReleasesSearchBar extends StatefulWidget
     required this.scrollController,
     required this.releases,
     required this.filters,
+    required this.hideRejected,
+    required this.onVisibilityChanged,
     required this.onFiltersChanged,
   }) : super(key: key);
 
@@ -81,7 +85,10 @@ class _State extends State<LidarrReleasesSearchBar> {
               ),
             ),
           ),
-          LidarrReleasesHideButton(controller: widget.scrollController),
+          LidarrReleasesHideButton(
+            hideRejected: widget.hideRejected,
+            onChanged: widget.onVisibilityChanged,
+          ),
           LunaCard(
             context: context,
             height: LunaTextInputBar.defaultHeight,

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:lunasea/core.dart';
+import 'package:lunasea/extensions/scroll_controller.dart';
 import 'package:lunasea/modules/chaptarr.dart';
 import 'package:lunasea/modules/chaptarr/routes/release_tile.dart';
-import 'package:lunasea/extensions/scroll_controller.dart';
 import 'package:lunasea/types/release_filters.dart';
+import 'package:lunasea/types/release_presets.dart';
 import 'package:lunasea/widgets/sheets/download_client/button.dart';
 import 'package:lunasea/widgets/ui/catalogue_toolbar.dart';
 import 'package:lunasea/widgets/ui/release_filters_button.dart';
@@ -61,6 +62,16 @@ class _State extends State<ChaptarrReleases> with LunaScrollControllerMixin {
   LunaReleaseFilters filters = LunaReleaseFilters();
   late Future<List<ChaptarrRelease>> request = widget.api.releases(widget.id);
 
+  @override
+  void initState() {
+    super.initState();
+    final preset = ReleasePresets(ReleaseService.chaptarr).initial;
+    if (preset != null) {
+      filters = preset.filters;
+      approval = preset.approvalFor(_Approval.values, approval);
+    }
+  }
+
   Future<void> refresh() async {
     setState(() {
       request = widget.api.releases(widget.id);
@@ -106,6 +117,7 @@ class _State extends State<ChaptarrReleases> with LunaScrollControllerMixin {
                 LunaReleaseFiltersButton<_Approval>(
                   controller: scrollController,
                   tooltip: 'lunasea.ReleaseFilterTitle'.tr(),
+                  service: ReleaseService.chaptarr,
                   approvalOptions: {
                     _Approval.all: 'radarr.All'.tr(),
                     _Approval.approved: 'radarr.Approved'.tr(),

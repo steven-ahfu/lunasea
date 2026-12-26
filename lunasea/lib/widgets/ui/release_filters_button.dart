@@ -3,11 +3,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:lunasea/system/logger.dart';
 import 'package:lunasea/types/release_filters.dart';
+import 'package:lunasea/types/release_presets.dart';
 import 'package:lunasea/widgets/ui.dart';
+import 'package:lunasea/widgets/ui/release_presets_dialog.dart';
 
-enum _ReleaseFilterAction { clear }
+enum _ReleaseFilterAction { clear, presets }
 
-class LunaReleaseFiltersButton<T extends Object> extends StatelessWidget {
+class LunaReleaseFiltersButton<T extends Enum> extends StatelessWidget {
+  final ReleaseService service;
   final ScrollController controller;
   final String tooltip;
   final Map<T, String> approvalOptions;
@@ -21,6 +24,7 @@ class LunaReleaseFiltersButton<T extends Object> extends StatelessWidget {
 
   const LunaReleaseFiltersButton({
     super.key,
+    required this.service,
     required this.controller,
     required this.tooltip,
     required this.approvalOptions,
@@ -47,7 +51,18 @@ class LunaReleaseFiltersButton<T extends Object> extends StatelessWidget {
   }
 
   Future<void> _onSelected(BuildContext context, Object result) async {
-    if (result == _ReleaseFilterAction.clear) {
+    if (result == _ReleaseFilterAction.presets) {
+      final preset = await showDialog<ReleasePreset>(
+        context: context,
+        builder: (_) => ReleasePresetsDialog(
+          service: service,
+          current: ReleasePreset(filters, approval.name),
+        ),
+      );
+      if (!context.mounted || preset == null) return;
+      onFiltersChanged(preset.filters);
+      onApprovalChanged(preset.approvalFor(approvalOptions.keys, allApproval));
+    } else if (result == _ReleaseFilterAction.clear) {
       onFiltersChanged(LunaReleaseFilters());
       onApprovalChanged(allApproval);
     } else if (result is LunaReleaseFilter) {
@@ -127,6 +142,17 @@ class LunaReleaseFiltersButton<T extends Object> extends StatelessWidget {
         ),
         onSelected: (result) => _onSelected(context, result),
         itemBuilder: (_) => [
+          PopupMenuItem<Object>(
+            value: _ReleaseFilterAction.presets,
+            child: Row(
+              children: [
+                const Icon(Icons.bookmarks_outlined, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text('lunasea.FilterPresets'.tr())),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
           for (final entry in approvalOptions.entries)
             PopupMenuItem<Object>(
               value: entry.key,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/modules/sonarr.dart';
 import 'package:lunasea/types/release_filters.dart';
+import 'package:lunasea/types/release_presets.dart';
 
 class SonarrReleasesState extends ChangeNotifier {
   LunaReleaseFilters _filters = LunaReleaseFilters();
@@ -21,6 +22,11 @@ class SonarrReleasesState extends ChangeNotifier {
     this.seasonNumber,
     this.episodeId,
   }) {
+    final preset = ReleasePresets(ReleaseService.sonarr).initial;
+    if (preset != null) {
+      _filters = preset.filters;
+      _filterType = preset.approvalFor(SonarrReleasesFilter.values, filterType);
+    }
     refreshReleases(context);
   }
 

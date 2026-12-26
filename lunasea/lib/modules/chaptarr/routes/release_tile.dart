@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lunasea/api/release_grab.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/extensions/double/time.dart';
 import 'package:lunasea/extensions/int/bytes.dart';
@@ -23,11 +24,13 @@ class _State extends State<ChaptarrReleaseTile> {
     if (loading == LunaLoadingState.ACTIVE || !widget.release.canGrab) return;
     setState(() => loading = LunaLoadingState.ACTIVE);
     try {
-      await widget.onGrab();
+      final result = await grabReleaseOnce(widget.release, widget.onGrab);
       if (!mounted) return;
       setState(() => loading = LunaLoadingState.INACTIVE);
       showLunaSuccessSnackBar(
-        title: 'sonarr.DownloadingRelease'.tr(),
+        title: result == ReleaseGrab.alreadySent
+            ? 'lunasea.ReleaseAlreadySent'.tr()
+            : 'sonarr.DownloadingRelease'.tr(),
         message: widget.release.title,
       );
     } catch (e) {

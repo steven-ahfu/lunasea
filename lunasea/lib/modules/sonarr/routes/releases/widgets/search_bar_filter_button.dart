@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lunasea/core.dart';
 import 'package:lunasea/modules/sonarr.dart';
+import 'package:lunasea/types/release_presets.dart';
 import 'package:lunasea/widgets/ui/release_filters_button.dart';
 
 class SonarrReleasesAppBarFilterButton extends StatefulWidget {
@@ -19,6 +20,7 @@ class _State extends State<SonarrReleasesAppBarFilterButton> {
     return Consumer<SonarrReleasesState>(
       builder: (context, state, _) =>
           LunaReleaseFiltersButton<SonarrReleasesFilter>(
+            service: ReleaseService.sonarr,
             controller: widget.controller,
             tooltip: 'sonarr.FilterReleases'.tr(),
             approvalOptions: {
